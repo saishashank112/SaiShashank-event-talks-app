@@ -567,8 +567,15 @@ h1, h2, h3, .subtitle {
     color: var(--badge-general-text);
 }
 
-/* Quick Action Tweet */
-.tweet-action-btn {
+/* Quick Action Wrapper */
+.update-item-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+/* Quick Action Tweet & Copy */
+.tweet-action-btn, .copy-action-btn {
     background: transparent;
     border: none;
     cursor: pointer;
@@ -583,6 +590,12 @@ h1, h2, h3, .subtitle {
 .tweet-action-btn:hover {
     color: #1d9bf0; /* Twitter Sky Blue */
     background-color: rgba(29, 155, 240, 0.1);
+    transform: scale(1.1);
+}
+
+.copy-action-btn:hover {
+    color: #10b981; /* Copy Success Green */
+    background-color: rgba(16, 185, 129, 0.1);
     transform: scale(1.1);
 }
 
@@ -1089,4 +1102,68 @@ h1, h2, h3, .subtitle {
         width: 95%;
         max-height: 95vh;
     }
+}
+
+/* Theme Toggle Slider Switch */
+.theme-switch-container {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.theme-switch-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 22px;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--border-color);
+    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 22px;
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    bottom: 3px;
+    background-color: #ffffff;
+    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="light"] .slider:before {
+    background-color: #0f172a;
+}
+
+input:checked + .slider {
+    background-color: var(--accent-color);
+}
+
+input:checked + .slider:before {
+    transform: translateX(22px);
+    background-color: #0b0f19;
 }

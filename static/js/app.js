@@ -32,14 +32,27 @@ const tweetSelectionBtn = document.getElementById('tweet-selection-btn');
 function initTheme() {
     const savedTheme = localStorage.getItem('theme') || 'dark';
     document.documentElement.setAttribute('data-theme', savedTheme);
+    if (themeToggle) {
+        themeToggle.checked = savedTheme === 'dark';
+    }
+    const label = document.querySelector('.theme-switch-label');
+    if (label) {
+        label.textContent = savedTheme === 'dark' ? 'Dark Mode' : 'Light Mode';
+    }
 }
 
-themeToggle.addEventListener('click', () => {
-    const currentTheme = document.documentElement.getAttribute('data-theme');
-    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', newTheme);
-    localStorage.setItem('theme', newTheme);
-});
+if (themeToggle) {
+    themeToggle.addEventListener('change', () => {
+        const newTheme = themeToggle.checked ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+        
+        const label = document.querySelector('.theme-switch-label');
+        if (label) {
+            label.textContent = themeToggle.checked ? 'Dark Mode' : 'Light Mode';
+        }
+    });
+}
 
 // Load Release Notes
 async function fetchReleaseNotes(isRefresh = false) {
@@ -206,9 +219,14 @@ function renderFeed() {
                 <div class="update-body">
                     <div class="update-meta-header">
                         <span class="type-badge ${getBadgeClass(update.type)}">${update.type}</span>
-                        <button class="tweet-action-btn" title="Tweet this update">
-                            <svg viewBox="0 0 24 24" class="x-icon" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-                        </button>
+                        <div class="update-item-actions">
+                            <button class="copy-action-btn" title="Copy to clipboard">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            </button>
+                            <button class="tweet-action-btn" title="Tweet this update">
+                                <svg viewBox="0 0 24 24" class="x-icon" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                            </button>
+                        </div>
                     </div>
                     <div class="update-desc">${update.description}</div>
                 </div>
@@ -218,8 +236,8 @@ function renderFeed() {
 
             // Handle selection when clicking the item
             updateItem.addEventListener('click', (e) => {
-                // Prevent selection triggers when clicking links, code tags or the tweet icon itself
-                if (e.target.closest('a') || e.target.closest('code') || e.target.closest('.tweet-action-btn')) {
+                // Prevent selection triggers when clicking links, code tags or the action buttons
+                if (e.target.closest('a') || e.target.closest('code') || e.target.closest('.copy-action-btn') || e.target.closest('.tweet-action-btn')) {
                     return;
                 }
                 toggleUpdateSelection(entry.date, update, entry.link, updateItem);
@@ -230,6 +248,26 @@ function renderFeed() {
             tweetBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 tweetSingleUpdate(entry.date, update, entry.link);
+            });
+
+            // Handle copy button click
+            const copyBtn = updateItem.querySelector('.copy-action-btn');
+            copyBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const cleanText = cleanTextContent(update.description);
+                const fullCopyText = `BigQuery Update (${entry.date}) [${update.type}]: ${cleanText}\n\nRead more: ${entry.link}`;
+                
+                navigator.clipboard.writeText(fullCopyText).then(() => {
+                    const originalIcon = copyBtn.innerHTML;
+                    copyBtn.innerHTML = `<svg width="18" height="18" fill="none" stroke="#10b981" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>`;
+                    copyBtn.style.pointerEvents = 'none';
+                    setTimeout(() => {
+                        copyBtn.innerHTML = originalIcon;
+                        copyBtn.style.pointerEvents = 'auto';
+                    }, 2000);
+                }).catch(err => {
+                    console.error("Could not copy text: ", err);
+                });
             });
 
             updatesList.appendChild(updateItem);
@@ -489,6 +527,58 @@ resetSearchBtn.addEventListener('click', () => {
     currentFilter = 'all';
     renderFeed();
 });
+
+const exportCsvBtn = document.getElementById('export-csv-btn');
+
+function exportToCSV() {
+    const rows = [["Date", "Type", "Description", "Link"]];
+    
+    releaseNotes.forEach(entry => {
+        entry.updates.forEach(update => {
+            // Check type filter
+            if (currentFilter !== 'all') {
+                if (currentFilter === 'General' && ['Feature', 'Issue', 'Deprecation'].includes(update.type)) {
+                    return;
+                } else if (currentFilter !== 'General' && update.type.toLowerCase() !== currentFilter.toLowerCase()) {
+                    return;
+                }
+            }
+            // Check search query
+            if (searchQuery) {
+                const query = searchQuery.toLowerCase();
+                const typeMatches = update.type.toLowerCase().includes(query);
+                const descMatches = update.description.toLowerCase().includes(query);
+                const dateMatches = entry.date.toLowerCase().includes(query);
+                if (!typeMatches && !descMatches && !dateMatches) {
+                    return;
+                }
+            }
+            
+            const cleanDesc = cleanTextContent(update.description).replace(/\r?\n|\r/g, ' ').replace(/"/g, '""');
+            rows.push([
+                `"${entry.date}"`,
+                `"${update.type}"`,
+                `"${cleanDesc}"`,
+                `"${entry.link}"`
+            ]);
+        });
+    });
+    
+    const csvContent = rows.map(e => e.join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `bigquery_release_notes_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+if (exportCsvBtn) {
+    exportCsvBtn.addEventListener('click', exportToCSV);
+}
 
 clearSelectionBtn.addEventListener('click', clearSelection);
 tweetSelectionBtn.addEventListener('click', tweetSelectedUpdates);
